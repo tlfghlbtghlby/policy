@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كشف حساب المشترك</title>
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#0a0a0a;color:#f3ecd2;display:flex;justify-content:center}
+  main{width:100%;max-width:520px;padding:24px 16px}
+  h1{font-size:22px;color:#e6c75a;margin:0 0 4px}
+  .card{background:#151515;border:1px solid #3a321a;border-radius:18px;padding:16px;margin:12px 0}
+  .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2a2512}
+  .row:last-child{border-bottom:0}
+  .big{font-size:24px;font-weight:700;color:#e6c75a}
+  .muted{color:#a89c70;font-size:13px}
+  .bad{color:#ff8a80}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="gen">كشف الحساب</h1>
+  <div class="muted" id="who"></div>
+  <div class="card" id="sum" hidden></div>
+  <div class="card" id="list" hidden></div>
+  <div class="card" id="msg">جارٍ التحميل...</div>
+</main>
+<script>
+(function () {
+  var URL_ = "https://xooigohbmeuparymfuaq.supabase.co";
+  var KEY = "sb_publishable_bcUAo41R137CiZ8dTUF5_Q_obcKNVvC";
+  var t = new URLSearchParams(location.search).get("t") || "";
+  var msg = document.getElementById("msg");
+  if (!/^[0-9a-fA-F-]{36}$/.test(t)) { msg.textContent = "الرابط غير صالح."; return; }
+  function money(n) { return Math.round(n).toLocaleString("en-US") + " د.ع"; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  fetch(URL_ + "/rest/v1/rpc/subscriber_statement", {
+    method: "POST",
+    headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_token: t })
+  }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    if (!d) { msg.textContent = "لم نجد هذا الكشف. تأكد من الرابط أو راجع صاحب المولدة."; return; }
+    msg.hidden = true;
+    if (d.generator) document.getElementById("gen").textContent = d.generator;
+    document.getElementById("who").textContent = "المشترك: " + d.name + " • " + d.amps + " أمبير";
+    var due = d.amps * d.price, now = new Date();
+    var key = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+    var paid = 0;
+    (d.payments || []).forEach(function (p) { if (String(p.month).slice(0, 7) === key) paid += p.amount; });
+    var left = Math.max(0, due - paid);
+    var sum = document.getElementById("sum"); sum.hidden = false;
+    sum.appendChild(el("div", "muted", "هذا الشهر (" + key + ")"));
+    sum.appendChild(el("div", "big " + (left > 0 ? "bad" : ""), left > 0 ? "المتبقي " + money(left) : "مسدَّد بالكامل"));
+    sum.appendChild(el("div", "muted", "المستحق " + money(due) + " • المدفوع " + money(paid)));
+    var list = document.getElementById("list"); list.hidden = false;
+    list.appendChild(el("div", "muted", "آخر الدفعات"));
+    if (!(d.payments || []).length) list.appendChild(el("div", "", "لا توجد دفعات مسجلة."));
+    (d.payments || []).forEach(function (p) {
+      var r = el("div", "row"); r.appendChild(el("span", "", String(p.month).slice(0, 7)));
+      r.appendChild(el("span", "", money(p.amount))); list.appendChild(r);
+    });
+  }).catch(function () { msg.textContent = "تعذر الاتصال، حاول لاحقاً."; });
+})();
+</script>
+</body>
+</html>
